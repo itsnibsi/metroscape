@@ -1,0 +1,145 @@
+import React, {
+  createContext, useContext, useEffect, useReducer, useRef, useState, useCallback,
+} from "react";
+import { toast } from "sonner";
+import type { GameState, GameEvent } from "./types";
+import { gameReducer, initialState, loadGame, saveGame, eventBus } from "./state";
+import { simulateOffline, type OfflineReport } from "./engine";
+import { SKILL_MAP } from "./data/skills";
+import { playSound, setSfxMuted } from "./sfx";
+import { formatNumber } from "./xp";
+
+interface GameCtx {
+  state: GameState;
+  dispatch: React.Dispatch<Parameters<typeof gameReducer>[1]>;
+  offlineReport: OfflineReport | null;
+  dismissOffline: () => void;
+}
+
+const Ctx = createContext<GameCtx | null>(null);
+
+let lastBlockToast = 0;
+
+function handleEvents(events: GameEvent[], muted: boolean) {
+  for (const e of events) {
+    switch (e.type) {
+      case "levelup": {
+        const skill = SKILL_MAP[e.skill];
+        toast(
+          <div className="flex flex-col gap-1">
+            <div className="font-bold text-sm" style={{ color: skill.color }}>
+              {skill.name} level {e.level}!
+            </div>
+            {e.unlocks.length > 0 && (
+              <div className="text-xs text-zinc-400">
+                Unlocked: {e.unlocks.join(", ")}
+              </div>
+            )}
+          </div>,
+          { duration: 4000 }
+        );
+        break;
+      }
+      case "contractComplete":
+        toast.success(
+          `Contract complete: ${e.name} — +${formatNumber(e.credits)} credits, +${formatNumber(e.xp)} XP`,
+          { duration: 5000 }
+        );
+        break;
+      case "death":
+        toast.error(
+          e.lost > 0
+            ? `You got knocked out! The medics skimmed ${formatNumber(e.lost)} credits.`
+            : "You got knocked out! You wake up in the alley clinic.",
+          { duration: 5000 }
+        );
+        break;
+      case "actionBlocked": {
+        const now = Date.now();
+        if (now - lastBlockToast > 4000) {
+          lastBlockToast = now;
+          toast.warning(e.reason, { duration: 3000 });
+        }
+        break;
+      }
+      case "sound":
+        if (!muted) playSound(e.sound);
+        break;
+      default:
+        break;
+    }
+  }
+}
+
+export function GameProvider({ children }: { children: React.ReactNode }) {
+  const [state, dispatch] = useReducer(gameReducer, undefined, initialState);
+  const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+
+  // load save + offline progress (once)
+  useEffect(() => {
+    const saved = loadGame();
+    if (saved) {
+      const elapsed = (Date.now() - saved.lastSaved) / 1000;
+      if (elapsed > 90) {
+        const report = simulateOffline(saved, elapsed);
+        if (report.completions > 0 || report.droneCompletions > 0 || report.credits > 0) {
+          setOfflineReport(report);
+        }
+      }
+      dispatch({ type: "LOAD", state: saved });
+    }
+  }, []);
+
+  // tick loop
+  useEffect(() => {
+    let last = performance.now();
+    const id = setInterval(() => {
+      const now = performance.now();
+      const dt = Math.min((now - last) / 1000, 5);
+      last = now;
+      dispatch({ type: "TICK", dt });
+    }, 100);
+    return () => clearInterval(id);
+  }, []);
+
+  // autosave
+  useEffect(() => {
+    const id = setInterval(() => saveGame(stateRef.current), 5000);
+    const onUnload = () => saveGame(stateRef.current);
+    const onVis = () => {
+      if (document.visibilityState === "hidden") saveGame(stateRef.current);
+    };
+    window.addEventListener("beforeunload", onUnload);
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("beforeunload", onUnload);
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
+  // drain events → toasts / sfx
+  useEffect(() => {
+    if (eventBus.length === 0) return;
+    const evts = eventBus.splice(0, eventBus.length);
+    handleEvents(evts, state.muted);
+  }, [state]);
+
+  useEffect(() => setSfxMuted(state.muted), [state.muted]);
+
+  const dismissOffline = useCallback(() => setOfflineReport(null), []);
+
+  return (
+    <Ctx.Provider value={{ state, dispatch, offlineReport, dismissOffline }}>
+      {children}
+    </Ctx.Provider>
+  );
+}
+
+export function useGame(): GameCtx {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error("useGame outside provider");
+  return ctx;
+}

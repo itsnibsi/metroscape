@@ -1,0 +1,271 @@
+import type { GameState, GameEvent, SkillId } from "./types";
+import { SKILLS } from "./data/skills";
+import { ACTION_MAP } from "./data/actions";
+import { ITEM_MAP } from "./data/items";
+import { ENEMY_MAP, ZONE_MAP } from "./data/enemies";
+import { CONTRACT_MAP } from "./data/contracts";
+import { UPGRADE_MAP } from "./data/upgrades";
+import {
+  processTick, getLevel, addItem, countItem, sellPrice, zoneUnlocked, maxHp,
+  droneSlotCount, hasInputs, addXp, unlocksForLevel,
+} from "./engine";
+import { levelForXp } from "./xp";
+
+export const SAVE_KEY = "metroscape-save-v1";
+export const SAVE_VERSION = 1;
+
+// events emitted by reducers, drained by the provider for toasts/sfx
+export const eventBus: GameEvent[] = [];
+
+export function initialState(): GameState {
+  const xp = {} as Record<SkillId, number>;
+  for (const s of SKILLS) xp[s.id] = 0;
+  return {
+    version: SAVE_VERSION,
+    xp,
+    inventory: { "instant-noodles": 12 },
+    credits: 50,
+    weapon: "pipe-wrench",
+    armor: "hoodie",
+    action: null,
+    droneSlots: [null, null, null, null, null],
+    combat: null,
+    upgrades: [],
+    contract: null,
+    buffs: [],
+    stats: {
+      actions: 0, kills: 0, deaths: 0, creditsEarned: 0, itemsGathered: 0,
+      startedAt: Date.now(), highestCombat: 1,
+    },
+    lastSaved: Date.now(),
+    muted: false,
+  };
+}
+
+// ---------- persistence ----------
+export function saveGame(state: GameState): void {
+  try {
+    state.lastSaved = Date.now();
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch {
+    /* storage full / private mode */
+  }
+}
+
+export function loadGame(): GameState | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as GameState;
+    if (!parsed || parsed.version !== SAVE_VERSION) return null;
+    // merge with initial to tolerate new fields
+    const base = initialState();
+    return {
+      ...base,
+      ...parsed,
+      xp: { ...base.xp, ...parsed.xp },
+      stats: { ...base.stats, ...parsed.stats },
+      droneSlots: Array.isArray(parsed.droneSlots) ? parsed.droneSlots : base.droneSlots,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function wipeSave(): void {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+  } catch { /* noop */ }
+}
+
+// ---------- actions ----------
+export type GameAction =
+  | { type: "TICK"; dt: number }
+  | { type: "START_ACTION"; actionId: string }
+  | { type: "STOP_ACTION" }
+  | { type: "ASSIGN_DRONE"; slot: number; actionId: string | null }
+  | { type: "SELL"; itemId: string; qty: number }
+  | { type: "BUY"; itemId: string }
+  | { type: "EQUIP"; itemId: string }
+  | { type: "EAT"; itemId: string }
+  | { type: "DRINK"; itemId: string }
+  | { type: "START_COMBAT"; enemyId: string }
+  | { type: "FLEE" }
+  | { type: "TOGGLE_AUTOEAT" }
+  | { type: "ACCEPT_CONTRACT"; contractId: string }
+  | { type: "ABANDON_CONTRACT" }
+  | { type: "BUILD"; upgradeId: string }
+  | { type: "LOAD"; state: GameState }
+  | { type: "RESET" }
+  | { type: "TOGGLE_MUTE" };
+
+function apply(state: GameState, action: GameAction, events: GameEvent[]): void {
+  switch (action.type) {
+    case "TICK":
+      processTick(state, action.dt, events);
+      break;
+
+    case "START_ACTION": {
+      const a = ACTION_MAP[action.actionId];
+      if (!a) return;
+      if (getLevel(state, a.skill) < a.levelReq) return;
+      if (!hasInputs(state, a)) {
+        events.push({ type: "actionBlocked", reason: `Missing materials for ${a.name}` });
+        return;
+      }
+      if (state.combat) state.combat = null;
+      state.action = { actionId: action.actionId, progress: 0 };
+      break;
+    }
+
+    case "STOP_ACTION":
+      state.action = null;
+      break;
+
+    case "ASSIGN_DRONE": {
+      const slots = droneSlotCount(state);
+      if (action.slot >= slots) return;
+      if (action.actionId === null) {
+        state.droneSlots[action.slot] = null;
+        return;
+      }
+      const a = ACTION_MAP[action.actionId];
+      if (!a || !a.droneAllowed) return;
+      if (getLevel(state, "drones") < a.levelReq) return;
+      // one drone per job type
+      for (let i = 0; i < state.droneSlots.length; i++) {
+        if (state.droneSlots[i]?.actionId === action.actionId) state.droneSlots[i] = null;
+      }
+      state.droneSlots[action.slot] = { actionId: action.actionId, progress: 0 };
+      break;
+    }
+
+    case "SELL": {
+      const have = countItem(state, action.itemId);
+      const qty = Math.min(have, action.qty);
+      if (qty <= 0) return;
+      addItem(state, action.itemId, -qty);
+      const gain = sellPrice(state, action.itemId) * qty;
+      state.credits += gain;
+      state.stats.creditsEarned += gain;
+      events.push({ type: "sound", sound: "coin" });
+      break;
+    }
+
+    case "BUY": {
+      const def = ITEM_MAP[action.itemId];
+      if (!def?.buy) return;
+      if (state.credits < def.buy) return;
+      state.credits -= def.buy;
+      addItem(state, action.itemId, 1);
+      events.push({ type: "sound", sound: "coin" });
+      break;
+    }
+
+    case "EQUIP": {
+      const def = ITEM_MAP[action.itemId];
+      if (!def || countItem(state, action.itemId) <= 0) return;
+      if (def.weapon) {
+        if (getLevel(state, def.weapon.style) < def.weapon.levelReq) return;
+        if (state.weapon === action.itemId) return;
+        if (state.weapon) addItem(state, state.weapon, 1);
+        addItem(state, action.itemId, -1);
+        state.weapon = action.itemId;
+      } else if (def.armor) {
+        if (getLevel(state, "vitality") < def.armor.levelReq) return;
+        if (state.armor === action.itemId) return;
+        if (state.armor) addItem(state, state.armor, 1);
+        addItem(state, action.itemId, -1);
+        state.armor = action.itemId;
+      }
+      break;
+    }
+
+    case "EAT": {
+      const def = ITEM_MAP[action.itemId];
+      if (!def?.heal || countItem(state, action.itemId) <= 0) return;
+      if (!state.combat) return;
+      addItem(state, action.itemId, -1);
+      state.combat.playerHp = Math.min(maxHp(state), state.combat.playerHp + def.heal);
+      break;
+    }
+
+    case "DRINK": {
+      const def = ITEM_MAP[action.itemId];
+      if (!def?.buff || countItem(state, action.itemId) <= 0) return;
+      addItem(state, action.itemId, -1);
+      state.buffs = state.buffs.filter((b) => b.id !== def.id);
+      state.buffs.push({
+        id: def.id, name: def.name, stat: def.buff.stat, mult: def.buff.mult,
+        expiresAt: Date.now() + def.buff.duration * 1000,
+      });
+      break;
+    }
+
+    case "START_COMBAT": {
+      const enemy = ENEMY_MAP[action.enemyId];
+      if (!enemy) return;
+      if (!zoneUnlocked(state, enemy.zone)) return;
+      state.combat = {
+        enemyId: enemy.id, enemyHp: enemy.hp, playerHp: maxHp(state),
+        playerProgress: 0, enemyProgress: 0, respawnIn: 0, autoEat: state.combat?.autoEat ?? true,
+      };
+      break;
+    }
+
+    case "FLEE":
+      state.combat = null;
+      break;
+
+    case "TOGGLE_AUTOEAT":
+      if (state.combat) state.combat.autoEat = !state.combat.autoEat;
+      break;
+
+    case "ACCEPT_CONTRACT": {
+      const c = CONTRACT_MAP[action.contractId];
+      if (!c) return;
+      if (getLevel(state, "contracts") < c.levelReq) return;
+      state.contract = { id: c.id, progress: 0 };
+      break;
+    }
+
+    case "ABANDON_CONTRACT":
+      state.contract = null;
+      break;
+
+    case "BUILD": {
+      const u = UPGRADE_MAP[action.upgradeId];
+      if (!u || state.upgrades.includes(u.id)) return;
+      if (getLevel(state, "construction") < u.levelReq) return;
+      if (state.credits < u.credits) return;
+      if (!u.materials.every((m) => countItem(state, m.item) >= m.qty)) return;
+      state.credits -= u.credits;
+      for (const m of u.materials) addItem(state, m.item, -m.qty);
+      state.upgrades.push(u.id);
+      addXp(state, "construction", u.xp, events);
+      break;
+    }
+
+    case "LOAD":
+      Object.assign(state, action.state);
+      break;
+
+    case "TOGGLE_MUTE":
+      state.muted = !state.muted;
+      break;
+
+    case "RESET":
+      Object.assign(state, initialState());
+      break;
+  }
+}
+
+export function gameReducer(state: GameState, action: GameAction): GameState {
+  const draft: GameState = structuredClone(state);
+  apply(draft, action, eventBus);
+  return draft;
+}
+
+// expose for UI (level helper re-export convenience)
+export { getLevel, levelForXp, unlocksForLevel };
+export { ZONE_MAP };
