@@ -1,12 +1,12 @@
-import { useGame } from "@/game/GameContext";
-import { DRONE_ACTIONS, ACTION_MAP } from "@/game/data/actions";
-import { SKILL_MAP } from "@/game/data/skills";
-import { getLevel, droneSlotCount } from "@/game/engine";
-import { GameIcon } from "@/game/icons";
 import { Progress } from "@/components/ui/progress";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { useGame } from "@/game/GameContext";
+import { ACTION_MAP, DRONE_ACTIONS } from "@/game/data/actions";
+import { SKILL_MAP } from "@/game/data/skills";
+import { droneSlotCount, getLevel } from "@/game/engine";
+import { GameIcon } from "@/game/icons";
 import { cn } from "@/lib/utils";
 
 export function DroneBay() {
@@ -15,7 +15,7 @@ export function DroneBay() {
   const slots = droneSlotCount(state);
   const nextSlotAt = droneLvl >= 75 ? null : (Math.floor(droneLvl / 25) + 1) * 25;
 
-  const available = DRONE_ACTIONS.filter((a) => a.levelReq <= droneLvl);
+  const available = DRONE_ACTIONS.filter((a) => a.levelReq <= getLevel(state, a.skill));
 
   return (
     <div className="space-y-3">

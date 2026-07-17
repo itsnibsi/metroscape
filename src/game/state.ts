@@ -1,14 +1,23 @@
-import type { GameState, GameEvent, SkillId } from "./types";
-import { SKILLS } from "./data/skills";
 import { ACTION_MAP } from "./data/actions";
-import { ITEM_MAP } from "./data/items";
-import { ENEMY_MAP, ZONE_MAP } from "./data/enemies";
 import { CONTRACT_MAP } from "./data/contracts";
+import { ENEMY_MAP, ZONE_MAP } from "./data/enemies";
+import { ITEM_MAP } from "./data/items";
+import { SKILLS } from "./data/skills";
 import { UPGRADE_MAP } from "./data/upgrades";
 import {
-  processTick, getLevel, addItem, countItem, sellPrice, zoneUnlocked, maxHp,
-  droneSlotCount, hasInputs, addXp, unlocksForLevel,
+  addItem,
+  addXp,
+  countItem,
+  droneSlotCount,
+  getLevel,
+  hasInputs,
+  maxHp,
+  processTick,
+  sellPrice,
+  unlocksForLevel,
+  zoneUnlocked,
 } from "./engine";
+import type { GameEvent, GameState, SkillId } from "./types";
 import { levelForXp } from "./xp";
 
 export const SAVE_KEY = "metroscape-save-v1";
@@ -260,12 +269,16 @@ function apply(state: GameState, action: GameAction, events: GameEvent[]): void 
   }
 }
 
-export function gameReducer(state: GameState, action: GameAction): GameState {
+export function gameReducer(
+  state: GameState,
+  action: GameAction,
+  events: GameEvent[] = eventBus
+): GameState {
   const draft: GameState = structuredClone(state);
-  apply(draft, action, eventBus);
+  apply(draft, action, events);
   return draft;
 }
 
 // expose for UI (level helper re-export convenience)
-export { getLevel, levelForXp, unlocksForLevel };
-export { ZONE_MAP };
+export { getLevel, levelForXp, unlocksForLevel, ZONE_MAP };
+

@@ -1,10 +1,11 @@
+import { Button } from "@/components/ui/button";
+import { Progress } from "@/components/ui/progress";
 import { useGame } from "@/game/GameContext";
 import { CONTRACTS, CONTRACT_MAP } from "@/game/data/contracts";
 import { ENEMY_MAP } from "@/game/data/enemies";
 import { getLevel } from "@/game/engine";
 import { GameIcon } from "@/game/icons";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { ZONE_MAP } from "@/game/state";
 import { formatNumber } from "@/game/xp";
 import { cn } from "@/lib/utils";
 
@@ -89,10 +90,11 @@ function ActiveContractHint({ enemyId }: { enemyId?: string }) {
   if (!enemyId) return null;
   const e = ENEMY_MAP[enemyId];
   if (!e) return null;
+  const zone = ZONE_MAP[e.zone];
   return (
     <p className="pt-2 text-[11px] text-zinc-500">
       <GameIcon name="Info" className="mr-1 inline h-3 w-3" />
-      Target location: <span className="text-zinc-300">{e.zone.split("-").map(w => w[0].toUpperCase() + w.slice(1)).join(" ")}</span> — find it in any combat skill view.
+      Target location: <span className="text-zinc-300">{zone?.name ?? e.zone}</span> — find it in any combat skill view.
     </p>
   );
 }

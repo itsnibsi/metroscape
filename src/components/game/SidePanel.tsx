@@ -1,17 +1,22 @@
-import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGame } from "@/game/GameContext";
 import { ITEM_MAP, ITEMS } from "@/game/data/items";
 import { SKILL_MAP } from "@/game/data/skills";
 import {
-  sellPrice, getLevel, totalLevel, combatLevel, getWeapon, getDefense,
+  combatLevel,
+  getDefense,
+  getLevel,
+  getWeapon,
+  sellPrice,
+  totalLevel,
 } from "@/game/engine";
 import { GameIcon } from "@/game/icons";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { ItemDef } from "@/game/types";
 import { formatNumber, levelForXp } from "@/game/xp";
 import { cn } from "@/lib/utils";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import type { ItemDef } from "@/game/types";
 
 // ---------------- Backpack ----------------
 
@@ -109,7 +114,7 @@ function Shop() {
   const weapon = getWeapon(state);
   const defense = getDefense(state);
 
-  const stock = ITEMS.filter((i) => i.buy).filter((i) =>
+  const stock = ITEMS.filter((i) => i.buy !== undefined).filter((i) =>
     tab === "all" ? true : tab === "supplies" ? i.category === "food" || i.category === "potion" : i.category === tab
   );
 

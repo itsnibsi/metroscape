@@ -1,12 +1,14 @@
 import React, {
-  createContext, useContext, useEffect, useReducer, useRef, useState, useCallback,
+  createContext,
+  useCallback,
+  useContext, useEffect, useReducer, useRef, useState,
 } from "react";
 import { toast } from "sonner";
-import type { GameState, GameEvent } from "./types";
-import { gameReducer, initialState, loadGame, saveGame, eventBus } from "./state";
-import { simulateOffline, type OfflineReport } from "./engine";
 import { SKILL_MAP } from "./data/skills";
+import { simulateOffline, type OfflineReport } from "./engine";
 import { playSound, setSfxMuted } from "./sfx";
+import { gameReducer, initialState, loadGame, saveGame } from "./state";
+import type { GameEvent, GameState } from "./types";
 import { formatNumber } from "./xp";
 
 interface GameCtx {
@@ -72,7 +74,12 @@ function handleEvents(events: GameEvent[], muted: boolean) {
 }
 
 export function GameProvider({ children }: { children: React.ReactNode }) {
-  const [state, dispatch] = useReducer(gameReducer, undefined, initialState);
+  const eventsRef = useRef<GameEvent[]>([]);
+  const boundReducer = useRef(
+    (s: GameState, a: Parameters<typeof gameReducer>[1]) =>
+      gameReducer(s, a, eventsRef.current)
+  ).current;
+  const [state, dispatch] = useReducer(boundReducer, undefined, initialState);
   const [offlineReport, setOfflineReport] = useState<OfflineReport | null>(null);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -122,8 +129,8 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
 
   // drain events → toasts / sfx
   useEffect(() => {
-    if (eventBus.length === 0) return;
-    const evts = eventBus.splice(0, eventBus.length);
+    if (eventsRef.current.length === 0) return;
+    const evts = eventsRef.current.splice(0, eventsRef.current.length);
     handleEvents(evts, state.muted);
   }, [state]);
 
