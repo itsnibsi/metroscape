@@ -160,7 +160,7 @@ function apply(state: GameState, action: GameAction, events: GameEvent[]): void 
       }
       const a = ACTION_MAP[action.actionId];
       if (!a || !a.droneAllowed) return;
-      if (getLevel(state, "drones") < a.levelReq) return;
+      if (getLevel(state, a.skill) < a.levelReq) return;
       // one drone per job type
       for (let i = 0; i < state.droneSlots.length; i++) {
         if (state.droneSlots[i]?.actionId === action.actionId) state.droneSlots[i] = null;
