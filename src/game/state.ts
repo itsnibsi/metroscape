@@ -12,6 +12,7 @@ import {
   getLevel,
   hasInputs,
   maxHp,
+  nextEventDelay,
   processTick,
   sellPrice,
   unlocksForLevel,
@@ -42,6 +43,8 @@ export function initialState(): GameState {
     upgrades: [],
     contract: null,
     buffs: [],
+    nextEventRollAt: Date.now() + nextEventDelay(),
+    combatSettings: { autoEatThreshold: 0.4, fleeAtPct: 0, hotZone: false },
     stats: {
       actions: 0, kills: 0, deaths: 0, creditsEarned: 0, itemsGathered: 0,
       startedAt: Date.now(), highestCombat: 1,
@@ -101,6 +104,7 @@ export type GameAction =
   | { type: "START_COMBAT"; enemyId: string }
   | { type: "FLEE" }
   | { type: "TOGGLE_AUTOEAT" }
+  | { type: "SET_COMBAT_SETTINGS"; settings: Partial<GameState["combatSettings"]> }
   | { type: "ACCEPT_CONTRACT"; contractId: string }
   | { type: "ABANDON_CONTRACT" }
   | { type: "BUILD"; upgradeId: string }
@@ -218,6 +222,7 @@ function apply(state: GameState, action: GameAction, events: GameEvent[]): void 
       state.combat = {
         enemyId: enemy.id, enemyHp: enemy.hp, playerHp: maxHp(state),
         playerProgress: 0, enemyProgress: 0, respawnIn: 0, autoEat: state.combat?.autoEat ?? true,
+        hotZone: state.combatSettings.hotZone,
       };
       break;
     }
@@ -228,6 +233,10 @@ function apply(state: GameState, action: GameAction, events: GameEvent[]): void 
 
     case "TOGGLE_AUTOEAT":
       if (state.combat) state.combat.autoEat = !state.combat.autoEat;
+      break;
+
+    case "SET_COMBAT_SETTINGS":
+      state.combatSettings = { ...state.combatSettings, ...action.settings };
       break;
 
     case "ACCEPT_CONTRACT": {

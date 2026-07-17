@@ -1,17 +1,22 @@
-import { useGame } from "@/game/GameContext";
-import { ZONES, ENEMY_MAP } from "@/game/data/enemies";
-import { ITEM_MAP } from "@/game/data/items";
-import { CONTRACT_MAP } from "@/game/data/contracts";
-import {
-  combatLevel, maxHp, getWeapon, getDefense, getLevel, styleModifier,
-} from "@/game/engine";
-import { GameIcon } from "@/game/icons";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
+import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
-import { formatNumber } from "@/game/xp";
+import { useGame } from "@/game/GameContext";
+import { CONTRACT_MAP } from "@/game/data/contracts";
+import { ENEMY_MAP, ZONES } from "@/game/data/enemies";
+import { ITEM_MAP } from "@/game/data/items";
+import {
+  combatLevel,
+  getDefense, getLevel,
+  getWeapon,
+  maxHp,
+  styleModifier,
+} from "@/game/engine";
+import { GameIcon } from "@/game/icons";
 import type { CombatStyle } from "@/game/types";
+import { formatNumber } from "@/game/xp";
+import { cn } from "@/lib/utils";
 
 const STYLE_ICON: Record<CombatStyle, string> = {
   brawling: "Dumbbell",
@@ -57,6 +62,21 @@ export function CombatView() {
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between rounded-lg border border-rose-500/30 bg-rose-500/5 px-3 py-2">
+        <div className="flex items-center gap-2">
+          <GameIcon name="Flame" className="h-4 w-4 text-rose-400" />
+          <div className="text-xs">
+            <span className="font-semibold text-rose-300">Hot Zone</span>
+            <span className="ml-2 text-zinc-500">+50% enemy damage · 2× credits &amp; drop chance</span>
+          </div>
+        </div>
+        <Switch
+          checked={state.combatSettings.hotZone}
+          onCheckedChange={(v) => dispatch({ type: "SET_COMBAT_SETTINGS", settings: { hotZone: v } })}
+          disabled={!!combat}
+        />
+      </div>
+
       {/* loadout summary */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-lg border border-border bg-card/60 p-2.5">
@@ -215,6 +235,24 @@ function FightPanel({ foods }: { foods: [string, number][] }) {
               className="scale-75"
             />
           </label>
+          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+            Eat below {Math.round(state.combatSettings.autoEatThreshold * 100)}%
+            <Slider
+              value={[state.combatSettings.autoEatThreshold * 100]}
+              min={10} max={80} step={5}
+              className="w-16"
+              onValueChange={([v]) => dispatch({ type: "SET_COMBAT_SETTINGS", settings: { autoEatThreshold: v / 100 } })}
+            />
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+            Flee below {state.combatSettings.fleeAtPct || "off"}{state.combatSettings.fleeAtPct ? "%" : ""}
+            <Slider
+              value={[state.combatSettings.fleeAtPct]}
+              min={0} max={50} step={5}
+              className="w-16"
+              onValueChange={([v]) => dispatch({ type: "SET_COMBAT_SETTINGS", settings: { fleeAtPct: v } })}
+            />
+          </div>
           <Button size="sm" variant="outline" className="h-7 border-zinc-600 text-xs" onClick={() => dispatch({ type: "FLEE" })}>
             Flee
           </Button>

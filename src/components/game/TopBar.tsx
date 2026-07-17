@@ -1,17 +1,17 @@
-import { useGame } from "@/game/GameContext";
-import { totalLevel, combatLevel } from "@/game/engine";
-import { formatNumber } from "@/game/xp";
-import { GameIcon } from "@/game/icons";
-import { Button } from "@/components/ui/button";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { useGame } from "@/game/GameContext";
+import { combatLevel, totalLevel } from "@/game/engine";
+import { GameIcon } from "@/game/icons";
 import { wipeSave } from "@/game/state";
+import { formatNumber } from "@/game/xp";
+import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 
-function BuffChip({ name, stat, mult, expiresAt }: { name: string; stat: string; mult: number; expiresAt: number }) {
-  const [, force] = useState(0);
+function BuffChip({ name, stat, mult, expiresAt, isEvent }: { name: string; stat: string; mult: number; expiresAt: number; isEvent?: boolean }) {  const [, force] = useState(0);
   useEffect(() => {
     const id = setInterval(() => force((n) => n + 1), 1000);
     return () => clearInterval(id);
@@ -20,10 +20,11 @@ function BuffChip({ name, stat, mult, expiresAt }: { name: string; stat: string;
   const mm = Math.floor(left / 60);
   const ss = String(left % 60).padStart(2, "0");
   return (
-    <div className="flex items-center gap-1.5 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-2 py-1 text-[11px]">
-      <GameIcon name="Pill" className="h-3 w-3 text-cyan-300" />
-      <span className="text-cyan-200">{name}</span>
-      <span className="text-cyan-400/70 font-mono-num">
+    <div className={cn("flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px]",
+      isEvent ? "border-amber-500/40 bg-amber-500/10" : "border-cyan-500/30 bg-cyan-500/10")}>
+      <GameIcon name={isEvent ? "Zap" : "Pill"} className={cn("h-3 w-3", isEvent ? "text-amber-300" : "text-cyan-300")} />
+      <span className={isEvent ? "text-amber-200" : "text-cyan-200"}>{name}</span>
+      <span className={cn("font-mono-num", isEvent ? "text-amber-400/70" : "text-cyan-400/70")}>
         +{Math.round(mult * 100)}% {stat} · {mm}:{ss}
       </span>
     </div>

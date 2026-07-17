@@ -1,13 +1,18 @@
-import type {
-  GameState, GameEvent, SkillId, ActionDef, EnemyDef, CombatStyle,
-} from "./types";
-import { levelForXp } from "./xp";
 import { ACTION_MAP, ACTIONS } from "./data/actions";
-import { ENEMY_MAP, ZONES } from "./data/enemies";
 import { CONTRACT_MAP } from "./data/contracts";
-import { UPGRADE_MAP } from "./data/upgrades";
+import { ENEMY_MAP, ZONES } from "./data/enemies";
 import { ITEM_MAP } from "./data/items";
 import { SKILL_MAP } from "./data/skills";
+import { UPGRADE_MAP } from "./data/upgrades";
+import type {
+  ActionDef,
+  CombatStyle,
+  EnemyDef,
+  GameEvent,
+  GameState,
+  SkillId,
+} from "./types";
+import { levelForXp } from "./xp";
 
 export const DRONE_XP_FACTOR = 0.6;
 export const DRONE_SPEED = 0.5;
@@ -267,7 +272,8 @@ function playerAttack(state: GameState, enemy: EnemyDef, events: GameEvent[]): v
 function enemyAttack(state: GameState, enemy: EnemyDef): void {
   const c = state.combat!;
   if (Math.random() > 0.85) return; // miss
-  const raw = enemy.damage * rand(0.85, 1.15) - getDefense(state) * 0.8;
+  const hotMult = c.hotZone ? 1.5 : 1;
+  const raw = enemy.damage * hotMult * rand(0.85, 1.15) - getDefense(state) * 0.8;
   const dmg = Math.max(1, Math.round(raw));
   c.playerHp -= dmg;
 }
@@ -304,13 +310,15 @@ function onEnemyKilled(state: GameState, enemy: EnemyDef, events: GameEvent[]): 
   addXp(state, "vitality", enemy.hp * 0.05 * xpMultiplier(state, "vitality", now), events);
 
   const lootMult = lootMultiplier(state, now);
-  const credits = Math.round(rollInt(enemy.credits[0], enemy.credits[1]) * lootMult);
+  const hotLoot = c.hotZone ? 2 : 1;
+  const credits = Math.round(rollInt(enemy.credits[0], enemy.credits[1]) * lootMult * hotLoot);
+
   state.credits += credits;
   state.stats.creditsEarned += credits;
 
   const dropNames: string[] = [];
   for (const d of enemy.drops) {
-    if (Math.random() < Math.min(1, d.chance * lootMult)) {
+    if (Math.random() < Math.min(1, d.chance * lootMult * hotLoot)) {
       addItem(state, d.item, d.qty ?? 1);
       dropNames.push(ITEM_MAP[d.item]?.name ?? d.item);
     }
@@ -349,7 +357,8 @@ function onPlayerDeath(state: GameState, events: GameEvent[]): void {
 function tryAutoEat(state: GameState): void {
   const c = state.combat;
   if (!c || !c.autoEat) return;
-  if (c.playerHp >= maxHp(state) * 0.4) return;
+  if (c.playerHp >= maxHp(state) * state.combatSettings.autoEatThreshold) return;
+
   const food = bestFood(state, maxHp(state) - c.playerHp);
   if (food) {
     addItem(state, food, -1);
@@ -357,11 +366,47 @@ function tryAutoEat(state: GameState): void {
   }
 }
 
+function checkAutoFlee(state: GameState, events: GameEvent[]): void {
+  const c = state.combat;
+  if (!c || state.combatSettings.fleeAtPct <= 0) return;
+  if (c.playerHp / maxHp(state) <= state.combatSettings.fleeAtPct / 100) {
+    state.combat = null;
+    events.push({ type: "actionBlocked", reason: "Fled — HP dropped below your threshold." });
+  }
+}
+
+import { WORLD_EVENTS } from "./data/events";
+
+const EVENT_MIN_GAP_MS = 5 * 60 * 1000;
+const EVENT_MAX_GAP_MS = 10 * 60 * 1000;
+const EVENT_CHANCE = 0.35; // chance a roll actually fires an event
+
+export function nextEventDelay(): number {
+  return EVENT_MIN_GAP_MS + Math.random() * (EVENT_MAX_GAP_MS - EVENT_MIN_GAP_MS);
+}
+
+function rollWorldEvent(state: GameState, events: GameEvent[]): void {
+  const now = Date.now();
+  if (now < state.nextEventRollAt) return;
+  state.nextEventRollAt = now + nextEventDelay();
+  if (Math.random() > EVENT_CHANCE) return;
+  const def = WORLD_EVENTS[Math.floor(Math.random() * WORLD_EVENTS.length)];
+  state.buffs = state.buffs.filter((b) => !b.id.startsWith("event:"));
+  state.buffs.push({
+    id: `event:${def.id}`, name: def.name, stat: def.stat, mult: def.mult,
+   expiresAt: now + def.duration * 1000,
+  });
+  events.push({ type: "worldEvent", name: def.name, desc: def.desc });
+  events.push({ type: "sound", sound: "levelup" });
+}
+
 // ---------- main tick ----------
 export function processTick(state: GameState, dtSec: number, events: GameEvent[]): void {
   const now = Date.now();
   // expire buffs
   if (state.buffs.length) state.buffs = state.buffs.filter((b) => b.expiresAt > now);
+
+  rollWorldEvent(state, events);
 
   // player skilling action
   if (state.action) {
@@ -431,6 +476,8 @@ export function processTick(state: GameState, dtSec: number, events: GameEvent[]
           c.enemyProgress -= enemy.speed;
           enemyAttack(state, enemy);
           tryAutoEat(state);
+          checkAutoFlee(state, events);
+          if (!state.combat) break;
           if (c.playerHp <= 0) {
             onPlayerDeath(state, events);
             break;

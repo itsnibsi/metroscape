@@ -146,6 +146,7 @@ export interface CombatState {
   enemyProgress: number;
   respawnIn: number; // seconds until enemy respawns; >0 means waiting
   autoEat: boolean;
+  hotZone: boolean;
 }
 
 export interface GameStats {
@@ -171,6 +172,8 @@ export interface GameState {
   upgrades: string[];
   contract: { id: string; progress: number } | null;
   buffs: ActiveBuff[];
+  nextEventRollAt: number;
+  combatSettings: { autoEatThreshold: number; fleeAtPct: number; hotZone: boolean };
   stats: GameStats;
   lastSaved: number;
   muted: boolean;
@@ -182,4 +185,5 @@ export type GameEvent =
   | { type: "death"; lost: number }
   | { type: "contractComplete"; name: string; credits: number; xp: number }
   | { type: "actionBlocked"; reason: string }
+  | { type: "worldEvent"; name: string; desc: string }
   | { type: "sound"; sound: "levelup" | "coin" | "hit" | "complete" | "death" };
