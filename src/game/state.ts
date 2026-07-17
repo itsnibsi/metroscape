@@ -2,17 +2,20 @@ import { ACTION_MAP } from "./data/actions";
 import { CONTRACT_MAP } from "./data/contracts";
 import { ENEMY_MAP, ZONE_MAP } from "./data/enemies";
 import { ITEM_MAP } from "./data/items";
+import { LEGACY_UPGRADES } from "./data/legacy";
 import { SKILLS } from "./data/skills";
 import { UPGRADE_MAP } from "./data/upgrades";
 import {
   addItem,
   addXp,
+  canPrestige,
   countItem,
   droneSlotCount,
   getLevel,
   hasInputs,
   maxHp,
   nextEventDelay,
+  prestigeGain,
   processTick,
   sellPrice,
   unlocksForLevel,
