@@ -1,3 +1,7 @@
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGame } from "@/game/GameContext";
@@ -17,7 +21,6 @@ import { formatNumber, levelForXp } from "@/game/xp";
 import { cn } from "@/lib/utils";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-
 // ---------------- Backpack ----------------
 
 function Backpack() {
@@ -93,12 +96,43 @@ function Backpack() {
             >
               Sell 1 ({formatNumber(sellPrice(state, sel.id))}cr)
             </Button>
-            <Button
-              size="sm" variant="outline" className="h-7 text-xs text-amber-300"
-              onClick={() => dispatch({ type: "SELL", itemId: sel.id, qty: selQty })}
-            >
-              Sell all ({formatNumber(sellPrice(state, sel.id) * selQty)}cr)
-            </Button>
+          {(() => {
+            const guarded = sel.category === "weapon" || sel.category === "armor" || sel.category === "loot";
+            const sellAllBtn = (
+              <Button size="sm" variant="outline" className="h-7 text-xs text-amber-300">
+                Sell all ({formatNumber(sellPrice(state, sel.id) * selQty)}cr)
+              </Button>
+            );
+            if (!guarded) {
+              return (
+                <Button
+                  size="sm" variant="outline" className="h-7 text-xs text-amber-300"
+                  onClick={() => dispatch({ type: "SELL", itemId: sel.id, qty: selQty })}
+                >
+                  Sell all ({formatNumber(sellPrice(state, sel.id) * selQty)}cr)
+                </Button>
+              );
+            }
+            return (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>{sellAllBtn}</AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Sell {selQty}× {sel.name}?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This is worth {formatNumber(sellPrice(state, sel.id) * selQty)} credits. There's no buyback.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => dispatch({ type: "SELL", itemId: sel.id, qty: selQty })}>
+                      Sell
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            );
+          })()}
           </div>
         </div>
       )}
