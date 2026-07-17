@@ -75,7 +75,7 @@ function MobileSkillBar({ selected, onSelect }: { selected: SkillId; onSelect: (
 
 function Game() {
   const [selected, setSelected] = useState<SkillId>("salvaging");
-  const { state } = useGame();
+  const { state, dispatch } = useGame();
 
   useEffect(() => {
     if (state.combat) {
@@ -88,6 +88,21 @@ function Game() {
       document.title = "MetroScape — Idle Protocol";
     }
   }, [state.combat?.enemyId, state.action?.actionId]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (document.activeElement as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if (e.code === "Space" && state.action) {
+        e.preventDefault();
+        dispatch({ type: "STOP_ACTION" });
+      } else if (e.code === "Escape" && state.combat) {
+        dispatch({ type: "FLEE" });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [state.action, state.combat, dispatch]);
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
