@@ -48,12 +48,14 @@ export function initialState(): GameState {
     buffs: [],
     nextEventRollAt: Date.now() + nextEventDelay(),
     combatSettings: { autoEatThreshold: 0.4, fleeAtPct: 0, hotZone: false },
+    unlockedTitles: [],
+    activeTitle: null,
     legacyPoints: 0,
     legacyUpgrades: [],
     prestigeCount: 0,
     stats: {
       actions: 0, kills: 0, deaths: 0, creditsEarned: 0, itemsGathered: 0,
-      startedAt: Date.now(), highestCombat: 1,
+      startedAt: Date.now(), highestCombat: 1, contractsCompleted: 0,
     },
     lastSaved: Date.now(),
     muted: false,
@@ -116,6 +118,7 @@ export type GameAction =
   | { type: "SET_COMBAT_SETTINGS"; settings: Partial<GameState["combatSettings"]> }
   | { type: "PRESTIGE" }
   | { type: "BUY_LEGACY"; upgradeId: string }
+  | { type: "SET_TITLE"; titleId: string | null }
   | { type: "ACCEPT_CONTRACT"; contractId: string }
   | { type: "ABANDON_CONTRACT" }
   | { type: "BUILD"; upgradeId: string }
@@ -282,6 +285,11 @@ function apply(state: GameState, action: GameAction, events: GameEvent[]): void 
       break;
     }
 
+    case "SET_TITLE": {
+      if (action.titleId !== null && !state.unlockedTitles.includes(action.titleId)) return;
+      state.activeTitle = action.titleId;
+      break;
+    }
 
     case "ACCEPT_CONTRACT": {
       const c = CONTRACT_MAP[action.contractId];

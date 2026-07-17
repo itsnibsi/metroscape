@@ -1,3 +1,4 @@
+import { ACHIEVEMENTS } from "./data/achievements";
 import { ACTION_MAP, ACTIONS } from "./data/actions";
 import { CONTRACT_MAP } from "./data/contracts";
 import { ENEMY_MAP, ZONES } from "./data/enemies";
@@ -356,6 +357,7 @@ function onEnemyKilled(state: GameState, enemy: EnemyDef, events: GameEvent[]): 
       if (state.contract.progress >= contract.count) {
         state.credits += contract.credits;
         state.stats.creditsEarned += contract.credits;
+        state.stats.contractsCompleted++;
         addXp(state, "contracts", contract.xp, events);
         events.push({ type: "contractComplete", name: contract.name, credits: contract.credits, xp: contract.xp });
         state.contract = null;
@@ -365,6 +367,16 @@ function onEnemyKilled(state: GameState, enemy: EnemyDef, events: GameEvent[]): 
 
   c.respawnIn = 1.5;
   c.enemyHp = 0;
+}
+
+function checkAchievements(state: GameState, events: GameEvent[]): void {
+  for (const a of ACHIEVEMENTS) {
+    if (state.unlockedTitles.includes(a.id)) continue;
+    if (a.check(state)) {
+      state.unlockedTitles.push(a.id);
+      events.push({ type: "achievement", name: a.name, title: a.title });
+    }
+  }
 }
 
 function onPlayerDeath(state: GameState, events: GameEvent[]): void {
@@ -427,6 +439,7 @@ export function processTick(state: GameState, dtSec: number, events: GameEvent[]
   if (state.buffs.length) state.buffs = state.buffs.filter((b) => b.expiresAt > now);
 
   rollWorldEvent(state, events);
+  checkAchievements(state, events);
 
   // player skilling action
   if (state.action) {

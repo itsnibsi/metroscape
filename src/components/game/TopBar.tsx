@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import { useGame } from "@/game/GameContext";
+import { ACHIEVEMENTS } from "@/game/data/achievements";
 import { combatLevel, totalLevel } from "@/game/engine";
 import { GameIcon } from "@/game/icons";
 import { wipeSave } from "@/game/state";
 import { formatNumber } from "@/game/xp";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
+import { AchievementsPanel } from "./AchievementsPanel";
 import { LegacyPanel } from "./LegacyPanel";
 
 function BuffChip({ name, stat, mult, expiresAt, isEvent }: { name: string; stat: string; mult: number; expiresAt: number; isEvent?: boolean }) {  const [, force] = useState(0);
@@ -37,6 +39,9 @@ function BuffChip({ name, stat, mult, expiresAt, isEvent }: { name: string; stat
 export function TopBar() {
   const { state, dispatch } = useGame();
   const [legacyOpen, setLegacyOpen] = useState(false);
+  const [achievementsOpen, setAchievementsOpen] = useState(false);
+  const activeTitle = state.activeTitle ? ACHIEVEMENTS.find((a) => a.id === state.activeTitle)?.title : null;
+
   return (
     <header className="flex items-center gap-4 border-b border-border bg-card/60 px-4 py-2.5 backdrop-blur-sm">
       <div className="flex items-center gap-2.5">
@@ -48,7 +53,9 @@ export function TopBar() {
             <span className="text-cyan-300 glow-cyan">METRO</span>
             <span className="text-fuchsia-400">SCAPE</span>
           </div>
-          <div className="text-[10px] uppercase tracking-[0.25em] text-muted-foreground">Idle Protocol</div>
+          <div className="text-[10px] uppercase tracking-[0.25em] text-muted-foreground">
+            {activeTitle ? <span className="text-yellow-400/80">"{activeTitle}"</span> : "Idle Protocol"}
+          </div>
         </div>
       </div>
 
@@ -79,6 +86,10 @@ export function TopBar() {
         <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-400 hover:text-amber-300"
           onClick={() => setLegacyOpen(true)} title="Legacy">
           <GameIcon name="Sparkles" className="h-4 w-4" />
+        </Button>
+        <Button variant="ghost" size="icon" className="h-8 w-8 text-yellow-400 hover:text-yellow-300"
+          onClick={() => setAchievementsOpen(true)} title="Achievements">
+          <GameIcon name="Award" className="h-4 w-4" />
         </Button>
         <Popover>
           <PopoverTrigger asChild>
@@ -129,6 +140,7 @@ export function TopBar() {
         </AlertDialog>
       </div>
       <LegacyPanel open={legacyOpen} onOpenChange={setLegacyOpen} />
+      <AchievementsPanel open={achievementsOpen} onOpenChange={setAchievementsOpen} />
     </header>
   );
 }

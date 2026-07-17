@@ -77,6 +77,15 @@ function handleEvents(events: GameEvent[], muted: boolean) {
           { duration: 5000 }
         );
         break;
+      case "achievement":
+        toast(
+          <div className="flex flex-col gap-1">
+            <div className="font-bold text-sm text-yellow-300">🏆 Achievement: {e.name}</div>
+            <div className="text-xs text-zinc-400">Title unlocked: "{e.title}"</div>
+          </div>,
+          { duration: 6000 }
+        );
+        break;
       case "actionBlocked": {
         const now = Date.now();
         if (now - lastBlockToast > 4000) {

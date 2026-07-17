@@ -156,6 +156,7 @@ export interface GameStats {
   deaths: number;
   creditsEarned: number;
   itemsGathered: number;
+  contractsCompleted: number;
   startedAt: number;
   highestCombat: number;
 }
@@ -178,6 +179,8 @@ export interface GameState {
   legacyPoints: number;
   legacyUpgrades: string[];
   prestigeCount: number;
+  unlockedTitles: string[];
+  activeTitle: string | null;
   stats: GameStats;
   lastSaved: number;
   muted: boolean;
@@ -195,4 +198,5 @@ export type GameEvent =
   | { type: "worldEvent"; name: string; desc: string }
   | { type: "prestige"; gained: number }
   | { type: "loginBonus"; streak: number; credits: number }
+  | { type: "achievement"; name: string; title: string }
   | { type: "sound"; sound: "levelup" | "coin" | "hit" | "complete" | "death" };
