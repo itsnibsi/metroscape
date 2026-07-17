@@ -1,22 +1,24 @@
-import { useState } from "react";
-import { Routes, Route } from "react-router";
-import { GameProvider, useGame } from "@/game/GameContext";
-import { TopBar } from "@/components/game/TopBar";
-import { SkillSidebar } from "@/components/game/SkillSidebar";
-import { SkillPanel } from "@/components/game/SkillPanel";
-import { SidePanel } from "@/components/game/SidePanel";
 import { OfflineModal } from "@/components/game/OfflineModal";
+import { SidePanel } from "@/components/game/SidePanel";
+import { SkillPanel } from "@/components/game/SkillPanel";
+import { SkillSidebar } from "@/components/game/SkillSidebar";
+import { TopBar } from "@/components/game/TopBar";
+import { Progress } from "@/components/ui/progress";
 import { Toaster } from "@/components/ui/sonner";
 import { ACTION_MAP } from "@/game/data/actions";
 import { SKILL_MAP, SKILLS } from "@/game/data/skills";
+import { GameProvider, useGame } from "@/game/GameContext";
 import { GameIcon } from "@/game/icons";
-import { Progress } from "@/components/ui/progress";
+import type { SkillId } from "@/game/types";
 import { levelForXp } from "@/game/xp";
 import { cn } from "@/lib/utils";
-import type { SkillId } from "@/game/types";
+import { useEffect, useState } from "react";
+import { Route, Routes } from "react-router";
+import { ENEMY_MAP } from "./game/data/enemies";
 
 function ActivityBar() {
   const { state, dispatch } = useGame();
+
   if (state.combat) {
     return (
       <div className="flex items-center gap-3 border-t border-rose-500/40 bg-rose-500/10 px-4 py-2">
@@ -73,6 +75,20 @@ function MobileSkillBar({ selected, onSelect }: { selected: SkillId; onSelect: (
 
 function Game() {
   const [selected, setSelected] = useState<SkillId>("salvaging");
+  const { state } = useGame();
+
+  useEffect(() => {
+    if (state.combat) {
+      const enemy = ENEMY_MAP[state.combat.enemyId];
+      document.title = enemy ? `⚔ ${enemy.name} · MetroScape` : "MetroScape";
+    } else if (state.action) {
+      const action = ACTION_MAP[state.action.actionId];
+      document.title = action ? `${action.name} · MetroScape` : "MetroScape";
+    } else {
+      document.title = "MetroScape — Idle Protocol";
+    }
+  }, [state.combat?.enemyId, state.action?.actionId]);
+
   return (
     <div className="flex h-screen flex-col overflow-hidden">
       <TopBar />
