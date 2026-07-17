@@ -57,6 +57,7 @@ export function initialState(): GameState {
     },
     lastSaved: Date.now(),
     muted: false,
+    sfxVolume: 0.7,
   };
 }
 
@@ -118,7 +119,8 @@ export type GameAction =
   | { type: "BUILD"; upgradeId: string }
   | { type: "LOAD"; state: GameState }
   | { type: "RESET" }
-  | { type: "TOGGLE_MUTE" };
+  | { type: "TOGGLE_MUTE" }
+  | { type: "SET_VOLUME"; volume: number };
 
 function apply(state: GameState, action: GameAction, events: GameEvent[]): void {
   switch (action.type) {
@@ -231,6 +233,7 @@ function apply(state: GameState, action: GameAction, events: GameEvent[]): void 
         enemyId: enemy.id, enemyHp: enemy.hp, playerHp: maxHp(state),
         playerProgress: 0, enemyProgress: 0, respawnIn: 0, autoEat: state.combat?.autoEat ?? true,
         hotZone: state.combatSettings.hotZone,
+        lastHit: null,
       };
       break;
     }
@@ -308,6 +311,10 @@ function apply(state: GameState, action: GameAction, events: GameEvent[]): void 
 
     case "TOGGLE_MUTE":
       state.muted = !state.muted;
+      break;
+
+    case "SET_VOLUME":
+      state.sfxVolume = Math.max(0, Math.min(1, action.volume));
       break;
 
     case "RESET":

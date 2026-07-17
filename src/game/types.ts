@@ -181,6 +181,7 @@ export interface GameState {
   stats: GameStats;
   lastSaved: number;
   muted: boolean;
+  sfxVolume: number;
 }
 
 export type GameEvent =

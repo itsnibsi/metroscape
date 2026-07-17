@@ -3,6 +3,8 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
 import { useGame } from "@/game/GameContext";
 import { combatLevel, totalLevel } from "@/game/engine";
 import { GameIcon } from "@/game/icons";
@@ -78,10 +80,26 @@ export function TopBar() {
           onClick={() => setLegacyOpen(true)} title="Legacy">
           <GameIcon name="Sparkles" className="h-4 w-4" />
         </Button>
-        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => dispatch({ type: "TOGGLE_MUTE" })}
-          title={state.muted ? "Unmute" : "Mute"}>
-          <GameIcon name={state.muted ? "VolumeX" : "Volume2"} className="h-4 w-4" />
-        </Button>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-8 w-8" title="Sound">
+              <GameIcon name={state.muted || state.sfxVolume === 0 ? "VolumeX" : "Volume2"} className="h-4 w-4" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-48 p-3" align="end">
+            <div className="flex items-center gap-2">
+              <GameIcon name="Volume2" className="h-3.5 w-3.5 text-zinc-400" />
+              <Slider
+                value={[state.muted ? 0 : state.sfxVolume * 100]}
+                max={100} step={5}
+                onValueChange={([v]) => {
+                  if (state.muted) dispatch({ type: "TOGGLE_MUTE" });
+                  dispatch({ type: "SET_VOLUME", volume: v / 100 });
+                }}
+              />
+            </div>
+          </PopoverContent>
+        </Popover>
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" title="Reset save">

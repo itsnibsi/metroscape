@@ -6,7 +6,7 @@ import React, {
 import { toast } from "sonner";
 import { SKILL_MAP } from "./data/skills";
 import { simulateOffline, type OfflineReport } from "./engine";
-import { playSound, setSfxMuted } from "./sfx";
+import { playSound, setSfxMuted, setSfxVolume } from "./sfx";
 import { gameReducer, initialState, loadGame, saveGame } from "./state";
 import type { GameEvent, GameState } from "./types";
 import { formatNumber } from "./xp";
@@ -147,6 +147,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   }, [state]);
 
   useEffect(() => setSfxMuted(state.muted), [state.muted]);
+  useEffect(() => setSfxVolume(state.sfxVolume), [state.sfxVolume]);
 
   const dismissOffline = useCallback(() => setOfflineReport(null), []);
 
