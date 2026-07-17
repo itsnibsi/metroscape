@@ -174,6 +174,9 @@ export interface GameState {
   buffs: ActiveBuff[];
   nextEventRollAt: number;
   combatSettings: { autoEatThreshold: number; fleeAtPct: number; hotZone: boolean };
+  legacyPoints: number;
+  legacyUpgrades: string[];
+  prestigeCount: number;
   stats: GameStats;
   lastSaved: number;
   muted: boolean;
@@ -186,4 +189,5 @@ export type GameEvent =
   | { type: "contractComplete"; name: string; credits: number; xp: number }
   | { type: "actionBlocked"; reason: string }
   | { type: "worldEvent"; name: string; desc: string }
+  | { type: "prestige"; gained: number }
   | { type: "sound"; sound: "levelup" | "coin" | "hit" | "complete" | "death" };

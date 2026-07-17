@@ -65,6 +65,9 @@ function handleEvents(events: GameEvent[], muted: boolean) {
           { duration: 6000 }
         );
         break;
+      case "prestige":
+        toast.success(`Prestiged! +${e.gained} legacy points banked for next run.`, { duration: 6000 });
+        break;
       case "actionBlocked": {
         const now = Date.now();
         if (now - lastBlockToast > 4000) {

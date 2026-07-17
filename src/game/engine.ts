@@ -1,7 +1,9 @@
 import { ACTION_MAP, ACTIONS } from "./data/actions";
 import { CONTRACT_MAP } from "./data/contracts";
 import { ENEMY_MAP, ZONES } from "./data/enemies";
+import { WORLD_EVENTS } from "./data/events";
 import { ITEM_MAP } from "./data/items";
+import { LEGACY_UPGRADES, PRESTIGE_LEVEL_REQ } from "./data/legacy";
 import { SKILL_MAP } from "./data/skills";
 import { UPGRADE_MAP } from "./data/upgrades";
 import type {
@@ -60,13 +62,22 @@ function upgradeGlobalSpeed(state: GameState): number {
   return m;
 }
 
+function legacyBonus(state: GameState, kind: "xpAll" | "globalSpeed"): number {
+  let m = 1;
+  for (const id of state.legacyUpgrades) {
+    const u = LEGACY_UPGRADES.find((l) => l.id === id);
+    if (u?.effect.kind === kind) m *= 1 + u.effect.mult;
+  }
+  return m;
+}
+
 export function speedMultiplier(state: GameState, now = Date.now()): number {
   const parkour = 1 + getLevel(state, "parkour") * 0.0025;
-  return parkour * upgradeGlobalSpeed(state) * activeBuffMult(state, "speed", now);
+  return parkour * upgradeGlobalSpeed(state) * legacyBonus(state, "globalSpeed") * activeBuffMult(state, "speed", now);
 }
 
 export function xpMultiplier(state: GameState, skill: SkillId, now = Date.now()): number {
-  let m = activeBuffMult(state, "xp", now);
+  let m = activeBuffMult(state, "xp", now) * legacyBonus(state, "xpAll");
   for (const id of state.upgrades) {
     const u = UPGRADE_MAP[id];
     if (!u) continue;
@@ -97,7 +108,16 @@ export function droneSlotCount(state: GameState): number {
   const lvl = getLevel(state, "drones");
   let slots = 1 + Math.floor(lvl / 25);
   if (state.upgrades.includes("drone-bay")) slots += 1;
+  if (state.legacyUpgrades.includes("leg-drone1")) slots += 1;
   return slots;
+}
+
+export function canPrestige(state: GameState): boolean {
+  return totalLevel(state) >= PRESTIGE_LEVEL_REQ;
+}
+
+export function prestigeGain(state: GameState): number {
+  return Math.floor(totalLevel(state) / 10);
 }
 
 // ---------- inventory ----------
@@ -374,8 +394,6 @@ function checkAutoFlee(state: GameState, events: GameEvent[]): void {
     events.push({ type: "actionBlocked", reason: "Fled — HP dropped below your threshold." });
   }
 }
-
-import { WORLD_EVENTS } from "./data/events";
 
 const EVENT_MIN_GAP_MS = 5 * 60 * 1000;
 const EVENT_MAX_GAP_MS = 10 * 60 * 1000;

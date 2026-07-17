@@ -45,6 +45,9 @@ export function initialState(): GameState {
     buffs: [],
     nextEventRollAt: Date.now() + nextEventDelay(),
     combatSettings: { autoEatThreshold: 0.4, fleeAtPct: 0, hotZone: false },
+    legacyPoints: 0,
+    legacyUpgrades: [],
+    prestigeCount: 0,
     stats: {
       actions: 0, kills: 0, deaths: 0, creditsEarned: 0, itemsGathered: 0,
       startedAt: Date.now(), highestCombat: 1,
@@ -105,6 +108,8 @@ export type GameAction =
   | { type: "FLEE" }
   | { type: "TOGGLE_AUTOEAT" }
   | { type: "SET_COMBAT_SETTINGS"; settings: Partial<GameState["combatSettings"]> }
+  | { type: "PRESTIGE" }
+  | { type: "BUY_LEGACY"; upgradeId: string }
   | { type: "ACCEPT_CONTRACT"; contractId: string }
   | { type: "ABANDON_CONTRACT" }
   | { type: "BUILD"; upgradeId: string }
@@ -238,6 +243,36 @@ function apply(state: GameState, action: GameAction, events: GameEvent[]): void 
     case "SET_COMBAT_SETTINGS":
       state.combatSettings = { ...state.combatSettings, ...action.settings };
       break;
+
+    case "PRESTIGE": {
+      if (!canPrestige(state)) return;
+      const gained = prestigeGain(state);
+      const keep = {
+        legacyPoints: state.legacyPoints + gained,
+        legacyUpgrades: state.legacyUpgrades,
+        prestigeCount: state.prestigeCount + 1,
+        muted: state.muted,
+      };
+      const fresh = initialState();
+      Object.assign(state, fresh, keep);
+      for (const id of keep.legacyUpgrades) {
+        const u = LEGACY_UPGRADES.find((l) => l.id === id);
+        if (u?.effect.kind === "startCredits") state.credits += u.effect.amount;
+      }
+      events.push({ type: "prestige", gained });
+      break;
+    }
+
+    case "BUY_LEGACY": {
+      const u = LEGACY_UPGRADES.find((l) => l.id === action.upgradeId);
+      if (!u || state.legacyUpgrades.includes(u.id)) return;
+      if (state.legacyPoints < u.cost) return;
+      state.legacyPoints -= u.cost;
+      state.legacyUpgrades.push(u.id);
+      if (u.effect.kind === "startCredits") state.credits += u.effect.amount;
+      break;
+    }
+
 
     case "ACCEPT_CONTRACT": {
       const c = CONTRACT_MAP[action.contractId];

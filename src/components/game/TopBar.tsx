@@ -10,6 +10,7 @@ import { wipeSave } from "@/game/state";
 import { formatNumber } from "@/game/xp";
 import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
+import { LegacyPanel } from "./LegacyPanel";
 
 function BuffChip({ name, stat, mult, expiresAt, isEvent }: { name: string; stat: string; mult: number; expiresAt: number; isEvent?: boolean }) {  const [, force] = useState(0);
   useEffect(() => {
@@ -33,6 +34,7 @@ function BuffChip({ name, stat, mult, expiresAt, isEvent }: { name: string; stat
 
 export function TopBar() {
   const { state, dispatch } = useGame();
+  const [legacyOpen, setLegacyOpen] = useState(false);
   return (
     <header className="flex items-center gap-4 border-b border-border bg-card/60 px-4 py-2.5 backdrop-blur-sm">
       <div className="flex items-center gap-2.5">
@@ -72,6 +74,10 @@ export function TopBar() {
       </div>
 
       <div className="flex items-center gap-1">
+        <Button variant="ghost" size="icon" className="h-8 w-8 text-amber-400 hover:text-amber-300"
+          onClick={() => setLegacyOpen(true)} title="Legacy">
+          <GameIcon name="Sparkles" className="h-4 w-4" />
+        </Button>
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => dispatch({ type: "TOGGLE_MUTE" })}
           title={state.muted ? "Unmute" : "Mute"}>
           <GameIcon name={state.muted ? "VolumeX" : "Volume2"} className="h-4 w-4" />
@@ -104,6 +110,7 @@ export function TopBar() {
           </AlertDialogContent>
         </AlertDialog>
       </div>
+      <LegacyPanel open={legacyOpen} onOpenChange={setLegacyOpen} />
     </header>
   );
 }
