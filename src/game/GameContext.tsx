@@ -68,6 +68,15 @@ function handleEvents(events: GameEvent[], muted: boolean) {
       case "prestige":
         toast.success(`Prestiged! +${e.gained} legacy points banked for next run.`, { duration: 6000 });
         break;
+      case "loginBonus":
+        toast(
+          <div className="flex flex-col gap-1">
+            <div className="font-bold text-sm text-cyan-300">Day {e.streak} streak</div>
+            <div className="text-xs text-zinc-400">+{e.credits} credits, +XP boost for 10 min</div>
+          </div>,
+          { duration: 5000 }
+        );
+        break;
       case "actionBlocked": {
         const now = Date.now();
         if (now - lastBlockToast > 4000) {
@@ -109,6 +118,7 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
       }
       dispatch({ type: "LOAD", state: saved });
     }
+    dispatch({ type: "CHECK_STREAK" });
   }, []);
 
   // tick loop

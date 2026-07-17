@@ -58,6 +58,8 @@ export function initialState(): GameState {
     lastSaved: Date.now(),
     muted: false,
     sfxVolume: 0.7,
+    loginStreak: 0,
+    lastLoginDay: null,
   };
 }
 
@@ -120,7 +122,8 @@ export type GameAction =
   | { type: "LOAD"; state: GameState }
   | { type: "RESET" }
   | { type: "TOGGLE_MUTE" }
-  | { type: "SET_VOLUME"; volume: number };
+  | { type: "SET_VOLUME"; volume: number }
+  | { type: "CHECK_STREAK" };
 
 function apply(state: GameState, action: GameAction, events: GameEvent[]): void {
   switch (action.type) {
@@ -304,6 +307,26 @@ function apply(state: GameState, action: GameAction, events: GameEvent[]): void 
       addXp(state, "construction", u.xp, events);
       break;
     }
+
+    case "CHECK_STREAK": {
+      const today = new Date().toISOString().slice(0, 10);
+      if (state.lastLoginDay === today) return; // already claimed today
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const streak = state.lastLoginDay === yesterday ? state.loginStreak + 1 : 1;
+      const capped = Math.min(streak, 7);
+      const credits = capped * 100;
+      state.credits += credits;
+      state.stats.creditsEarned += credits;
+      state.buffs.push({
+        id: "event:login", name: "Welcome Back", stat: "xp", mult: 0.03 * capped,
+        expiresAt: Date.now() + 600_000,
+      });
+      state.loginStreak = streak;
+      state.lastLoginDay = today;
+      events.push({ type: "loginBonus", streak, credits });
+      break;
+    }
+
 
     case "LOAD":
       Object.assign(state, action.state);

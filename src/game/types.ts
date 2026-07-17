@@ -182,6 +182,8 @@ export interface GameState {
   lastSaved: number;
   muted: boolean;
   sfxVolume: number;
+  loginStreak: number;
+  lastLoginDay: string | null; // "YYYY-MM-DD"
 }
 
 export type GameEvent =
@@ -192,4 +194,5 @@ export type GameEvent =
   | { type: "actionBlocked"; reason: string }
   | { type: "worldEvent"; name: string; desc: string }
   | { type: "prestige"; gained: number }
+  | { type: "loginBonus"; streak: number; credits: number }
   | { type: "sound"; sound: "levelup" | "coin" | "hit" | "complete" | "death" };
