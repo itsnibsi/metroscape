@@ -284,6 +284,7 @@ function playerAttack(state: GameState, enemy: EnemyDef, events: GameEvent[]): v
   const raw = weapon.damage * (1 + skillLvl * 0.02) * styleMod * damageMultiplier(state, now) * rand(0.85, 1.15);
   const dmg = Math.max(1, Math.round(raw - enemy.defense));
   c.enemyHp -= dmg;
+  c.lastHit = { who: "enemy", amount: dmg, ts: Date.now() };
   addXp(state, weapon.style, dmg * 0.35 * xpMult, events);
   addXp(state, "vitality", dmg * 0.12 * xpMultiplier(state, "vitality", now), events);
   events.push({ type: "sound", sound: "hit" });
@@ -296,6 +297,7 @@ function enemyAttack(state: GameState, enemy: EnemyDef): void {
   const raw = enemy.damage * hotMult * rand(0.85, 1.15) - getDefense(state) * 0.8;
   const dmg = Math.max(1, Math.round(raw));
   c.playerHp -= dmg;
+  c.lastHit = { who: "player", amount: dmg, ts: Date.now() };
 }
 
 export function bestFood(state: GameState, deficit = Infinity): string | null {

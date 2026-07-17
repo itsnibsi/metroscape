@@ -147,6 +147,7 @@ export interface CombatState {
   respawnIn: number; // seconds until enemy respawns; >0 means waiting
   autoEat: boolean;
   hotZone: boolean;
+  lastHit: { who: "player" | "enemy"; amount: number; ts: number } | null;
 }
 
 export interface GameStats {

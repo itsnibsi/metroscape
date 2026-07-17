@@ -14,9 +14,10 @@ import {
   styleModifier,
 } from "@/game/engine";
 import { GameIcon } from "@/game/icons";
-import type { CombatStyle } from "@/game/types";
+import type { CombatState, CombatStyle } from "@/game/types";
 import { formatNumber } from "@/game/xp";
 import { cn } from "@/lib/utils";
+import { useEffect, useRef, useState } from "react";
 
 const STYLE_ICON: Record<CombatStyle, string> = {
   brawling: "Dumbbell",
@@ -212,12 +213,30 @@ function ContractBanner({ id, progress }: { id: string; progress: number }) {
   );
 }
 
+interface Floater { id: number; text: string; who: "player" | "enemy" }
+
+function useDamageFloaters(lastHit: CombatState["lastHit"]) {
+  const [floaters, setFloaters] = useState<Floater[]>([]);
+  const seen = useRef(0);
+  useEffect(() => {
+    if (!lastHit) return;
+    const id = lastHit.ts;
+    if (id === seen.current) return;
+    seen.current = id;
+    setFloaters((f) => [...f, { id, text: `-${lastHit.amount}`, who: lastHit.who }]);
+    const t = setTimeout(() => setFloaters((f) => f.filter((x) => x.id !== id)), 900);
+    return () => clearTimeout(t);
+  }, [lastHit]);
+  return floaters;
+}
+
 function FightPanel({ foods }: { foods: [string, number][] }) {
   const { state, dispatch } = useGame();
   const combat = state.combat!;
   const enemy = ENEMY_MAP[combat.enemyId];
   const hp = maxHp(state);
   const weapon = getWeapon(state);
+  const floaters = useDamageFloaters(combat.lastHit);
 
   return (
     <div className="rounded-xl border border-rose-500/40 bg-gradient-to-b from-rose-500/10 to-transparent p-4 shadow-[0_0_40px_rgba(244,63,94,0.08)]">
@@ -261,10 +280,17 @@ function FightPanel({ foods }: { foods: [string, number][] }) {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <GameIcon name="Heart" className="h-4 w-4 text-rose-400" />
-            <span className="text-sm font-semibold text-zinc-100">You</span>
-            <span className="text-[10px] text-zinc-500">{weapon.name}</span>
+          <div className="relative">
+            {floaters.filter((f) => f.who === "player").map((f) => (
+              <span key={f.id} className="pointer-events-none absolute -top-1 left-1/2 -translate-x-1/2 text-sm font-bold text-rose-400 animate-float-up">
+                {f.text}
+              </span>
+            ))}
+            <div className="flex items-center gap-2">
+              <GameIcon name="Heart" className="h-4 w-4 text-rose-400" />
+              <span className="text-sm font-semibold text-zinc-100">You</span>
+              <span className="text-[10px] text-zinc-500">{weapon.name}</span>
+            </div>
           </div>
           <HpBar current={combat.playerHp} max={hp} color="#f43f5e" label="HP" />
           <div className="h-1.5 overflow-hidden rounded-full bg-zinc-800">

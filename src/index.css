@@ -52,6 +52,14 @@
 }
 
 @layer utilities {
+  @keyframes float-up {
+    0% { opacity: 0; transform: translate(-50%, 0); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -24px); }
+  }
+  .animate-float-up {
+    animation: float-up 0.9s ease-out forwards;
+  }
   .font-display {
     font-family: "Chakra Petch", "Inter", sans-serif;
   }
